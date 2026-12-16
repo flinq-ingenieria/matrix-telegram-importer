@@ -414,6 +414,11 @@ def main() -> int:
                     else:
                         raise MediaConversionError("Message without supported payload")
 
+                    if message.reply_to_message_id is not None:
+                        reply_record = checkpoint.get(message.chat_id, message.reply_to_message_id)
+                        if reply_record is not None and reply_record.matrix_event_id is not None:
+                            content.update({"m.relates_to": { "m.in_reply_to": { "event_id": str(reply_record.matrix_event_id) }}})
+
                     event_id = retry_call(
                         lambda: matrix.send_message(
                             room_id,

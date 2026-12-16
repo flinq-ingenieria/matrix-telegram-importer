@@ -134,6 +134,15 @@ def parse_telegram_export(export_path: Path, media_dir: Path) -> list[TelegramMe
             except (TypeError, ValueError):
                 media_duration_seconds = None
 
+            try:
+                reply_to_message_id = (
+                    int(raw_message["reply_to_message_id"])
+                    if raw_message.get("reply_to_message_id") is not None
+                    else None
+                )
+            except (TypeError, ValueError):
+                reply_to_message_id = None
+
             normalized.append(
                 TelegramMessageNormalized(
                     chat_id=chat_id,
@@ -150,6 +159,7 @@ def parse_telegram_export(export_path: Path, media_dir: Path) -> list[TelegramMe
                     media_width=media_width,
                     media_height=media_height,
                     media_duration_seconds=media_duration_seconds,
+                    reply_to_message_id=reply_to_message_id,
                 )
             )
 

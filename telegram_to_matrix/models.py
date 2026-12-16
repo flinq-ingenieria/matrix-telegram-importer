@@ -21,6 +21,7 @@ class TelegramMessageNormalized:
     media_width: Optional[int]
     media_height: Optional[int]
     media_duration_seconds: Optional[int]
+    reply_to_message_id: Optional[int]
 
 
 @dataclass(frozen=True)
