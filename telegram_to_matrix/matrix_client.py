@@ -355,18 +355,19 @@ class MatrixClient:
         if last_exc is not None:
             raise last_exc
 
-    def send_message(
+    def send(
         self,
         room_id: str,
         txn_id: str,
         sender_mxid: str,
         timestamp_ms: int,
         content: dict,
+        event: str = "m.room.message"
     ) -> str:
         encoded = quote(room_id, safe="")
         resp = self._request(
             "PUT",
-            f"/_matrix/client/v3/rooms/{encoded}/send/m.room.message/{txn_id}",
+            f"/_matrix/client/v3/rooms/{encoded}/send/{event}/{txn_id}",
             token=self.as_token,
             params={"user_id": sender_mxid, "ts": str(timestamp_ms)},
             json=content,

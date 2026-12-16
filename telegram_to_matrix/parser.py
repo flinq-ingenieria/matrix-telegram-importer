@@ -143,6 +143,8 @@ def parse_telegram_export(export_path: Path, media_dir: Path) -> list[TelegramMe
             except (TypeError, ValueError):
                 reply_to_message_id = None
 
+            sticker_emoji = str(raw_message.get("sticker_emoji"))
+
             normalized.append(
                 TelegramMessageNormalized(
                     chat_id=chat_id,
@@ -160,6 +162,7 @@ def parse_telegram_export(export_path: Path, media_dir: Path) -> list[TelegramMe
                     media_height=media_height,
                     media_duration_seconds=media_duration_seconds,
                     reply_to_message_id=reply_to_message_id,
+                    sticker_emoji=sticker_emoji,
                 )
             )
 

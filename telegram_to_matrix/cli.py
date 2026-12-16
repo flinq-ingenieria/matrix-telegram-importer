@@ -21,7 +21,7 @@ from .retrying import retry_call
 LOG = logging.getLogger("telegram_to_matrix")
 
 
-SUPPORTED_MEDIA_KINDS = {"image", "audio", "video", "document"}
+SUPPORTED_MEDIA_KINDS = {"image", "audio", "video", "document", "sticker"}
 
 
 def parse_args() -> argparse.Namespace:
@@ -419,17 +419,31 @@ def main() -> int:
                         if reply_record is not None and reply_record.matrix_event_id is not None:
                             content.update({"m.relates_to": { "m.in_reply_to": { "event_id": str(reply_record.matrix_event_id) }}})
 
-                    event_id = retry_call(
-                        lambda: matrix.send_message(
-                            room_id,
-                            txn_id,
-                            sender_mxid,
-                            message.date_unix_ms,
-                            content,
-                        ),
-                        max_attempts=args.retry_max_attempts,
-                        base_delay=args.retry_base_delay,
-                    )
+                    if (message.media_kind != "sticker"):
+                        event_id = retry_call(
+                            lambda: matrix.send(
+                                room_id,
+                                txn_id,
+                                sender_mxid,
+                                message.date_unix_ms,
+                                content,
+                            ),
+                            max_attempts=args.retry_max_attempts,
+                            base_delay=args.retry_base_delay,
+                        )
+                    else:
+                        event_id = retry_call(
+                            lambda: matrix.send(
+                                room_id,
+                                txn_id,
+                                sender_mxid,
+                                message.date_unix_ms,
+                                content,
+                                "m.sticker"
+                            ),
+                            max_attempts=args.retry_max_attempts,
+                            base_delay=args.retry_base_delay,
+                        )
 
                     checkpoint.upsert(
                         message.chat_id,
