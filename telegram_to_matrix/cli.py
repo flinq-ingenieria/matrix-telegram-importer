@@ -96,16 +96,20 @@ def _resolve_user_mxid(
     return fallback_mxid, display_name
 
 
-def _build_text_content(text: str) -> dict:
+def _build_text_content(text: str, formatted_text: str) -> dict:
     return {
         "msgtype": "m.text",
+        "format": "org.matrix.custom.html",
+        "formatted_body": formatted_text,
         "body": text,
     }
 
 
-def _build_media_content(prepared_media, mxc_uri: str) -> dict:
+def _build_media_content(prepared_media, mxc_uri: str, formatted_text: str) -> dict:
     return {
         "msgtype": prepared_media.msgtype,
+        "format": "org.matrix.custom.html",
+        "formatted_body": formatted_text,
         "body": prepared_media.body,
         "url": mxc_uri,
         "info": prepared_media.info,
@@ -408,9 +412,9 @@ def main() -> int:
                             message.from_name,
                             mxc_uri,
                         )
-                        content = _build_media_content(prepared, mxc_uri)
+                        content = _build_media_content(prepared, mxc_uri, message.text_formatted)
                     elif message.text_plain:
-                        content = _build_text_content(message.text_plain)
+                        content = _build_text_content(message.text_plain, message.text_formatted)
                     else:
                         raise MediaConversionError("Message without supported payload")
 

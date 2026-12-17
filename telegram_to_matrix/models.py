@@ -15,6 +15,7 @@ class TelegramMessageNormalized:
     from_id: str
     from_name: str
     text_plain: str
+    text_formatted: str
     media_path: Optional[Path]
     media_kind: Optional[str]
     media_mime: Optional[str]
