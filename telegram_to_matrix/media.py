@@ -25,6 +25,8 @@ def prepare_media(message: TelegramMessageNormalized, work_dir: Path) -> Prepare
 
     if message.media_kind == "image":
         return _convert_image(source, work_dir, message)
+    if message.media_kind == "sticker":
+        return _convert_sticker(source, work_dir, message.sticker_emoji)
     if message.media_kind == "audio":
         return _convert_audio(source, work_dir, message)
     if message.media_kind == "video":
@@ -56,6 +58,26 @@ def _convert_image(source: Path, work_dir: Path, message: TelegramMessageNormali
         mime_type="image/jpeg",
         msgtype="m.image",
         body=target.name,
+        info=info,
+    )
+
+def _convert_sticker(source: Path, work_dir: Path, message: str) -> PreparedMedia:
+    target = work_dir / f"{source.stem}.webp"
+    with Image.open(source) as img:
+        img.save(target, format="WEBP", quality=90)
+        width, height = img.size
+
+    info = {
+        "size": target.stat().st_size,
+        "mimetype": "image/webp",
+        "w": width,
+        "h": height,
+    }
+    return PreparedMedia(
+        file_path=target,
+        mime_type="image/webp",
+        msgtype="m.sticker",
+        body=message,
         info=info,
     )
 

@@ -4,25 +4,69 @@ import json
 import mimetypes
 from pathlib import Path
 from typing import Any
+import logging
 
 from .models import TelegramMessageNormalized
 
 SUPPORTED_CHAT_TYPES = {"private_group", "private_supergroup", "personal_chat", "saved_messages"}
 UNSUPPORTED_CHAT_TYPES = {"broadcast_channel", "public_channel", "channel"}
 
+LOG = logging.getLogger("telegram_to_matrix")
 
-def _normalize_text(value: Any) -> str:
+def _normalize_text(value: Any) -> (str, str):
     if isinstance(value, str):
-        return value
+        return (value, value)
     if isinstance(value, list):
         parts: list[str] = []
+        fparts: list[str] = []
         for part in value:
             if isinstance(part, str):
+                html: str = part.replace("\n", "<br>")
                 parts.append(part)
+                fparts.append(html)
             elif isinstance(part, dict):
-                parts.append(str(part.get("text", "")))
-        return "".join(parts)
-    return ""
+                txt: str = part.get("text", "")
+                html: str = txt.replace("\n", "<br>")
+
+                t: str = part.get("type")
+
+                if t == "text_link":
+                    fparts.append(f'<a href="{part.get("href", "")}">{html}</a>')
+                elif t == "link":
+                    fparts.append(f'<a href="{txt}">{txt}</a>')
+                # elif t == "mention":
+                # TODO does not work bc I don't have userID<-->generated mxid association
+                #     mxid = _build_mxid(domain, display_name, txt)
+
+                #     fparts.append(f'<a href=\"matrix:u/{mxid}\">{txt}</a>')
+                elif t == "code":
+                    fparts.append(f"<code>{html}</code>")
+                elif t == "bold":
+                    fparts.append(f"<b>{html}</b>")
+                elif t == "italic":
+                    fparts.append(f"<i>{html}</i>")
+                elif t == "pre":
+                    fparts.append(f"<pre><code class=\"language-{part.get("language")}\">{txt}</code></pre>")
+                elif t == "underline":
+                    fparts.append(f"<u>{html}</u>")
+                elif t == "strikethrough":
+                    fparts.append(f"<s>{html}</s>")
+                elif t == "blockquote":
+                    fparts.append(f"<blockquote>{html}</blockquote>")
+                elif t == "spoiler":
+                    # TODO
+                    fparts.append(f"<span data-mx-spoiler>{html}</span>")
+                    parts.append("[Spoiler](mxc://example.org/abc123)")
+                    continue
+                elif t == "plain":
+                    fparts.append(f"{html}")
+                else:
+                    fparts.append(f"{html}")
+                    LOG.debug("Method not supported: %s\n%s", part.get("type"), part.get("text"))
+
+                parts.append(str(txt))
+        return ("".join(parts), "".join(fparts))
+    return ("", "")
 
 
 def _resolve_media_path(media_dir: Path, message: dict[str, Any]) -> tuple[Path | None, str | None, str | None]:
@@ -115,7 +159,11 @@ def parse_telegram_export(export_path: Path, media_dir: Path) -> list[TelegramMe
 
             from_id = str(raw_message.get("from_id") or raw_message.get("actor_id") or "unknown")
             from_name = str(raw_message.get("from") or raw_message.get("actor") or "Unknown")
-            text_plain = _normalize_text(raw_message.get("text", "")).strip()
+            (text_plain, text_formatted) = _normalize_text(raw_message.get("text", ""))
+
+            text_plain = text_plain.strip()
+            text_formatted = text_formatted.strip()
+
             media_path, media_kind, media_mime = _resolve_media_path(media_dir, raw_message)
             try:
                 media_width = int(raw_message["width"]) if raw_message.get("width") is not None else None
@@ -134,6 +182,17 @@ def parse_telegram_export(export_path: Path, media_dir: Path) -> list[TelegramMe
             except (TypeError, ValueError):
                 media_duration_seconds = None
 
+            try:
+                reply_to_message_id = (
+                    int(raw_message["reply_to_message_id"])
+                    if raw_message.get("reply_to_message_id") is not None
+                    else None
+                )
+            except (TypeError, ValueError):
+                reply_to_message_id = None
+
+            sticker_emoji = str(raw_message.get("sticker_emoji"))
+
             normalized.append(
                 TelegramMessageNormalized(
                     chat_id=chat_id,
@@ -144,12 +203,15 @@ def parse_telegram_export(export_path: Path, media_dir: Path) -> list[TelegramMe
                     from_id=from_id,
                     from_name=from_name,
                     text_plain=text_plain,
+                    text_formatted=text_formatted,
                     media_path=media_path,
                     media_kind=media_kind,
                     media_mime=media_mime,
                     media_width=media_width,
                     media_height=media_height,
                     media_duration_seconds=media_duration_seconds,
+                    reply_to_message_id=reply_to_message_id,
+                    sticker_emoji=sticker_emoji,
                 )
             )
 

@@ -21,7 +21,7 @@ from .retrying import retry_call
 LOG = logging.getLogger("telegram_to_matrix")
 
 
-SUPPORTED_MEDIA_KINDS = {"image", "audio", "video", "document"}
+SUPPORTED_MEDIA_KINDS = {"image", "audio", "video", "document", "sticker"}
 
 
 def parse_args() -> argparse.Namespace:
@@ -96,16 +96,20 @@ def _resolve_user_mxid(
     return fallback_mxid, display_name
 
 
-def _build_text_content(text: str) -> dict:
+def _build_text_content(text: str, formatted_text: str) -> dict:
     return {
         "msgtype": "m.text",
+        "format": "org.matrix.custom.html",
+        "formatted_body": formatted_text,
         "body": text,
     }
 
 
-def _build_media_content(prepared_media, mxc_uri: str) -> dict:
+def _build_media_content(prepared_media, mxc_uri: str, formatted_text: str) -> dict:
     return {
         "msgtype": prepared_media.msgtype,
+        "format": "org.matrix.custom.html",
+        "formatted_body": formatted_text,
         "body": prepared_media.body,
         "url": mxc_uri,
         "info": prepared_media.info,
@@ -408,23 +412,42 @@ def main() -> int:
                             message.from_name,
                             mxc_uri,
                         )
-                        content = _build_media_content(prepared, mxc_uri)
+                        content = _build_media_content(prepared, mxc_uri, message.text_formatted)
                     elif message.text_plain:
-                        content = _build_text_content(message.text_plain)
+                        content = _build_text_content(message.text_plain, message.text_formatted)
                     else:
                         raise MediaConversionError("Message without supported payload")
 
-                    event_id = retry_call(
-                        lambda: matrix.send_message(
-                            room_id,
-                            txn_id,
-                            sender_mxid,
-                            message.date_unix_ms,
-                            content,
-                        ),
-                        max_attempts=args.retry_max_attempts,
-                        base_delay=args.retry_base_delay,
-                    )
+                    if message.reply_to_message_id is not None:
+                        reply_record = checkpoint.get(message.chat_id, message.reply_to_message_id)
+                        if reply_record is not None and reply_record.matrix_event_id is not None:
+                            content.update({"m.relates_to": { "m.in_reply_to": { "event_id": str(reply_record.matrix_event_id) }}})
+
+                    if (message.media_kind != "sticker"):
+                        event_id = retry_call(
+                            lambda: matrix.send(
+                                room_id,
+                                txn_id,
+                                sender_mxid,
+                                message.date_unix_ms,
+                                content,
+                            ),
+                            max_attempts=args.retry_max_attempts,
+                            base_delay=args.retry_base_delay,
+                        )
+                    else:
+                        event_id = retry_call(
+                            lambda: matrix.send(
+                                room_id,
+                                txn_id,
+                                sender_mxid,
+                                message.date_unix_ms,
+                                content,
+                                "m.sticker"
+                            ),
+                            max_attempts=args.retry_max_attempts,
+                            base_delay=args.retry_base_delay,
+                        )
 
                     checkpoint.upsert(
                         message.chat_id,

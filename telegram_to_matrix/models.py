@@ -15,12 +15,15 @@ class TelegramMessageNormalized:
     from_id: str
     from_name: str
     text_plain: str
+    text_formatted: str
     media_path: Optional[Path]
     media_kind: Optional[str]
     media_mime: Optional[str]
     media_width: Optional[int]
     media_height: Optional[int]
     media_duration_seconds: Optional[int]
+    reply_to_message_id: Optional[int]
+    sticker_emoji: Optional[str]
 
 
 @dataclass(frozen=True)
